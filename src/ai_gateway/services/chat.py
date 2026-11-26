@@ -224,6 +224,9 @@ class Chat:
                 yield chunk
         
         finally:
+            print( "Chat History: " )
+            print(self._messages)
+            print( "Chat History END " )
             await asyncio.to_thread(thread.join)
 
 
@@ -248,6 +251,10 @@ class Chat:
 
     @torch.inference_mode()
     def _generate(self, streamer):
+        input_ids = self._inputs["input_ids"][0]
+        print("Input tokens:", input_ids.shape[0])
+        print("Configured context:", self._model.config.max_position_embeddings)
+        print(self._tokenizer.decode(input_ids, skip_special_tokens=False))
         self._model.generate(
             **self._inputs,
             max_new_tokens=100,
