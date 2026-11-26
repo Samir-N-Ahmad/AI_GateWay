@@ -1,5 +1,6 @@
 from fastapi import FastAPI
-from ai_gateway.services.inference_service import InferenceService,Mode
+from ai_gateway.services.inference_service import InferenceService
+from ai_gateway.services.mode import ChatMode
 from fastapi.responses import StreamingResponse
 import logging
 
@@ -20,7 +21,7 @@ def inference():
 
 @app.get("/inference/modes")
 def get_modes():
-    return {"code":200, "modes":[{"name":mode.name, "value":mode.value} for mode in Mode]}
+    return {"code":200, "modes":[{"name":mode.name, "value":mode.value} for mode in ChatMode]}
 
 
 @app.get("/send/{chat_id}/{messages}")
@@ -31,7 +32,7 @@ async def send(chat_id:str, messages:str):
 @app.get("/chat/new/{mode}")
 async def new(mode:int):
     global inf
-    result = await inf.new_chat(Mode(mode))
+    result = await inf.new_chat(ChatMode(mode))
     return {"code":200, "inference":result}
 
 

@@ -1,6 +1,6 @@
 from transformers import AutoTokenizer, AutoModelForCausalLM, AsyncTextIteratorStreamer
 import torch
-from ai_gateway.services.chat import Chat, Mode
+from ai_gateway.services.chat import Chat, ChatMode
 from typing import AsyncIterator
 
 
@@ -18,7 +18,7 @@ class InferenceService:
         self._chats = dict()
 
 
-    async def new_chat(self, mode:Mode):
+    async def new_chat(self, mode:ChatMode):
 
         chat_id = 0 if self._chats is None else len(self._chats)
         chat = Chat(chat_id, mode, self._tokenizer, self._model)

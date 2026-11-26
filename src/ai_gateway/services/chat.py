@@ -1,4 +1,4 @@
-from ai_gateway.services.mode import Mode
+from ai_gateway.services.mode import ChatMode
 from typing import AsyncIterator
 from threading import Thread, Event
 import torch
@@ -12,7 +12,7 @@ class Chat:
 
 
     MAX_TOOL_CALLS = 2
-    def __init__(self, chat_id:str, mode:Mode, tokenizer: AutoTokenizer, model:AutoModelForCausalLM):
+    def __init__(self, chat_id:str, mode:ChatMode, tokenizer: AutoTokenizer, model:AutoModelForCausalLM):
         self._chat_id = chat_id
         self._mode = mode
         self._tokenizer = tokenizer
@@ -48,7 +48,7 @@ class Chat:
        ]
 
         self._system_prompt = {
-            Mode.CLASSIFICATION : """
+            ChatMode.CLASSIFICATION : """
                         You are a text classification model.
 
                         Classify the user's message into exactly one of these labels:
@@ -68,7 +68,7 @@ class Chat:
                         issue
                         recommendation
                         """,
-            Mode.CHAT : """
+            ChatMode.CHAT : """
                         You are a chat model.
 
                         Communicate with the user friendly and answer their questions:
@@ -78,7 +78,7 @@ class Chat:
                         - explain your answer.
                         
                         """,
-                         Mode.SERVICE_ASSISTANT : """
+            ChatMode.SERVICE_ASSISTANT : """
                         You are the Ministry of Sports service agent. Your job is to help
                         users discover services, understand requirements, and complete
                         supported service tasks.
