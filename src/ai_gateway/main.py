@@ -41,3 +41,10 @@ async def cancel(chatId:str):
     global inf
     result = await inf.stop_generation(chatId)
     return {"code":200, "inference":result}
+
+
+@app.post("/inference/change_mode/{mode}")
+async def changeInferenceMode(mode:int):
+    global inf
+    result = await inf.stop_generation(chatId)
+    return {"code":200, "inference":result}

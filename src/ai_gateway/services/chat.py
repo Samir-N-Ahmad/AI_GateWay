@@ -1,4 +1,4 @@
-from ai_gateway.services.mode import ChatMode
+from ai_gateway.services.mode import ChatMode, InferenceMode
 from typing import AsyncIterator
 from threading import Thread, Event
 import torch
@@ -12,7 +12,7 @@ class Chat:
 
 
     MAX_TOOL_CALLS = 2
-    def __init__(self, chat_id:str, mode:ChatMode, tokenizer: AutoTokenizer, model:AutoModelForCausalLM):
+    def __init__(self, chat_id:str, mode:ChatMode, inference_mode:InferenceMode, tokenizer: AutoTokenizer, model:AutoModelForCausalLM):
         self._chat_id = chat_id
         self._mode = mode
         self._tokenizer = tokenizer

@@ -1,20 +1,24 @@
 from transformers import AutoTokenizer, AutoModelForCausalLM, AsyncTextIteratorStreamer
 import torch
-from ai_gateway.services.chat import Chat, ChatMode
+from ai_gateway.services.chat import Chat
+from ai_gateway.services.mode import ChatMode, InferenceMode
 from typing import AsyncIterator
 
 
 class InferenceService:
 
-    def __init__(self, model:str):
-        self._model_name = model
+    def __init__(self, mode:InferenceMode, model:str):
+        self._mode : InferenceMode = mode
+        if self._mode is InferenceMode.LOCAL:
+            self._model_name = model
         
-        self._device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-        # self._template = chatTemplate
-        self._tokenizer = AutoTokenizer.from_pretrained(self._model_name)
-        self._model = AutoModelForCausalLM.from_pretrained(self._model_name)
-        self._model = self._model.to(self._device)
-        self._model.eval()
+            self._device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+            # self._template = chatTemplate
+            self._tokenizer = AutoTokenizer.from_pretrained(self._model_name)
+            self._model = AutoModelForCausalLM.from_pretrained(self._model_name)
+            self._model = self._model.to(self._device)
+            self._model.eval()
+            
         self._chats = dict()
 
 
