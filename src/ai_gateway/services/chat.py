@@ -3,18 +3,23 @@ from typing import AsyncIterator
 from threading import Thread, Event
 import torch
 import asyncio
+from ai_gateway.utils.network_utils import NetworkUtils
 from transformers import AutoTokenizer, AutoModelForCausalLM, AsyncTextIteratorStreamer
 from ai_gateway.services.cancellation_criteria import CancellationCriteria
 from ai_gateway.services.api_service import ApiService
 from ai_gateway.utils.inference_utils import InferenceUtils
+from contextlib import aclosing
 import json
+
+
 class Chat:
 
 
     MAX_TOOL_CALLS = 2
-    def __init__(self, chat_id:str, mode:ChatMode, inference_mode:InferenceMode, tokenizer: AutoTokenizer, model:AutoModelForCausalLM):
+    def __init__(self, chat_id:str, mode:ChatMode, inference_mode:InferenceMode, tokenizer: AutoTokenizer = None, model:AutoModelForCausalLM = None):
         self._chat_id = chat_id
         self._mode = mode
+        self._infernce_mode = inference_mode
         self._tokenizer = tokenizer
         self._model = model
         self._is_generating = False
@@ -152,19 +157,40 @@ class Chat:
         
 
 
-
     async def _run_agent(self, recursiveCall):
         if recursiveCall > 3:
             raise RuntimeError("Max infernce count reached")
         response = ""
-        async for chunk in self._run_inference():
-            response += chunk
-            yield chunk
-                
-        if response:
-            
-            calls = InferenceUtils.parse_tool_calls(response)
-            if calls:
+        tool_calls = []
+        if self._infernce_mode is InferenceMode.LOCAL:
+            async for chunk in self._run_inference():
+                response += chunk
+                yield chunk
+        else :
+            body = {
+                "messages" : self._messages,
+                "model":"MOS-GPT-5.1",
+                "tools":self._tools,
+                 "stream":True
+            }
+            stream = NetworkUtils.POST_STREAM("https://ai-gw.fednet.gov.ae/v1/chat/completions", body)
+            async with aclosing(stream):
+                async for line in stream:
+                    if not line:
+                        continue
+                    result = InferenceUtils.extract_fed_ai_response(line)
+                    if result:
+                        if result.done:
+                            break
+                        if result.content :
+                            response += result.content
+                            yield result.content
+                        if result.tool_calls:
+                            tool_calls.extend(result.tool_calls)
+        if response or tool_calls:
+            if self._infernce_mode is InferenceMode.LOCAL:
+                tool_calls = InferenceUtils.parse_tool_calls(response)
+            if tool_calls:
                 self._messages.append(
                     {
                     "role":"assistant",
@@ -173,11 +199,11 @@ class Chat:
                         {
                             "type":"function",
                             "function":call
-                        } for call in calls
+                        } for call in tool_calls
                     ]
                 }
                 )
-                await self._handle_tool_calls(calls)
+                await self._handle_tool_calls(tool_calls)
                 async for chunk in self._run_agent(
                 recursiveCall + 1
             ):

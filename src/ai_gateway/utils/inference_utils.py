@@ -1,6 +1,7 @@
 
 import json
 import re
+from types import SimpleNamespace
 
 class InferenceUtils:
     
@@ -48,3 +49,49 @@ class InferenceUtils:
         flags=re.DOTALL
     ).strip()
         return assistant_text
+    
+
+    @staticmethod
+    def extract_fed_ai_response(line:str):
+        usage = None
+        tool_calls = []
+        content = ""
+        choices = []
+        try:
+            if line.endswith("[DONE]"):
+                return SimpleNamespace(
+                    done = True
+                )
+            if line.startswith("data"):
+                line = line[5:]
+            data = json.loads(line) 
+            
+            if data.get("usage") is not None:
+                usage = data["usage"]
+            
+            if data.get("choices") or []:
+                choice = data["choices"][0]
+                if choice:
+                    delta = choice.get("delta") or {}
+                    content = delta.get("content") or None
+                    
+                    for tool_delta in delta.get("tool_calls") or []:
+                        if tool_delta.get("function") or None:
+                            func = tool_delta["function"]
+                            if func:
+                                if func.get("name"):
+                                    tool_calls.append( {
+                                            "name": func["name"],
+                                            "arguments": func.get("arguments") or {},
+                                    })
+
+            return SimpleNamespace(
+                usage = usage,
+                done =False,
+                tool_calls = tool_calls,
+                content = content
+            )
+
+        except json.JSONDecodeError as e:
+            raise RuntimeError(e.msg)
+            
