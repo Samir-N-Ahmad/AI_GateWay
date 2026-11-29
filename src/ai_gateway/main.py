@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from ai_gateway.services.inference_service import InferenceService
-from ai_gateway.services.mode import ChatMode
+from ai_gateway.services.mode import ChatMode, InferenceMode
 from fastapi.responses import StreamingResponse
 import logging
 
@@ -15,7 +15,7 @@ logging.getLogger("httpcore").setLevel(logging.DEBUG)
 def inference():
     global inf
     if inf is None :
-        inf = InferenceService("Qwen/Qwen2.5-0.5B-Instruct")
+        inf = InferenceService(InferenceMode.REMOTE, "Qwen/Qwen2.5-0.5B-Instruct")
     return {"code":200, "inference":"Started"}
 
 

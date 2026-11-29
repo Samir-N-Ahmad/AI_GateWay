@@ -22,10 +22,11 @@ class InferenceService:
         self._chats = dict()
 
 
-    async def new_chat(self, mode:ChatMode):
+    async def new_chat(self, chatMode:ChatMode):
 
         chat_id = 0 if self._chats is None else len(self._chats)
-        chat = Chat(chat_id, mode, self._tokenizer, self._model)
+        
+        chat = Chat(chat_id, chatMode, self._tokenizer, self._model) if self._mode is InferenceMode.LOCAL else  Chat(chat_id, chatMode, self._mode)
         self._chats[chat_id] = chat
         
         return chat_id
