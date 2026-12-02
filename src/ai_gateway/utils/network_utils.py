@@ -45,7 +45,8 @@ class NetworkUtils:
             async with httpx.AsyncClient(headers={
                 "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
                  "Connection": "close","Accept": "application/json",
-                },trust_env=False,
+                },verify=False,
+    trust_env=False,
                 
             timeout=10.0,
             follow_redirects=True,) as client:
@@ -54,11 +55,7 @@ class NetworkUtils:
                 return Data.success(response.json())
             else:
                 return Data.failure(response.json())
-        except httpx.ReadTimeout as e:
-            print("Timoutmout")
-            logging.exception("GET failed: %s", type(e).__name__)
 
-            return Data.failure("Request time out")
         except (TypeError, NameError) as e:
             print(f"UnNkown Error {e}")
             return Data.failure(f"UnNkown Error {e}")
@@ -77,24 +74,25 @@ class NetworkUtils:
             follow_redirects=True,) as client:
                async with client.stream(url=url, json=body, method="post") as response:
                     if response.is_error:
-                        response.aread()
+                        res = await response.aread()
                         response.raise_for_status()
+                        Logger.error(f"Strem error : {res}")
                     async for line in response.aiter_lines():
-                        print(f"line  >>>>> {line}")
+                        # print(f"line  >>>>> {line}")
                         if line:
                             yield line
         
-        except asyncio.CancelledError:
-            Logger.warning("FedAI stream cancelled")
-            raise
+        # except asyncio.CancelledError:
+        #     Logger .warning(msg="FedAI stream cancelled")
+        #     raise
 
-        except GeneratorExit:
-            Logger.warning("FedAI generator closed")
-            raise
+        # except GeneratorExit:
+        #     Logger.warning(msg="FedAI generator closed")
+        #     raise
         except httpx.ReadTimeout as e:
         
             print("Timoutmout")
-            Logger.exception("GET failed: %s", type(e).__name__)
+            Logger.exception(msg=f"GET failed: {e}")
             raise 
 
         except (TypeError, NameError) as e:

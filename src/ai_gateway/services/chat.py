@@ -135,7 +135,7 @@ class Chat:
         }
         # move messages to chat level
         self._messages = [{"role":"system","content":self._system_prompt}]
-        print(self._messages)
+        # print(self._messages)
 
 
 
@@ -162,6 +162,7 @@ class Chat:
             raise RuntimeError("Max infernce count reached")
         response = ""
         tool_calls = []
+        calls_by_index = {}
         if self._infernce_mode is InferenceMode.LOCAL:
             async for chunk in self._run_inference():
                 response += chunk
@@ -185,8 +186,22 @@ class Chat:
                         if result.content :
                             response += result.content
                             yield result.content
-                        if result.tool_calls:
-                            tool_calls.extend(result.tool_calls)
+                        for delta in result.tool_calls or []:
+                            call = calls_by_index.setdefault(delta["index"], {
+                                "id": "",
+                                "type": "function",
+                                "function": {"name": "", "arguments": ""},
+                            })
+
+                            if delta.get("id"):
+                                call["id"] = delta["id"]
+
+                            function = delta.get("function") or {}
+                            call["function"]["name"] += function.get("name") or ""
+                            call["function"]["arguments"] += function.get("arguments") or ""
+            tool_calls = [
+            calls_by_index[index]
+            for index in sorted(calls_by_index)]
         if response or tool_calls:
             if self._infernce_mode is InferenceMode.LOCAL:
                 tool_calls = InferenceUtils.parse_tool_calls(response)
@@ -195,18 +210,12 @@ class Chat:
                     {
                     "role":"assistant",
                     "content": InferenceUtils.extract_assisitant_text_from_call_response(response),
-                    "tool_calls":[
-                        {
-                            "type":"function",
-                            "function":call
-                        } for call in tool_calls
-                    ]
+                    "tool_calls":tool_calls
                 }
                 )
                 await self._handle_tool_calls(tool_calls)
                 async for chunk in self._run_agent(
-                recursiveCall + 1
-            ):
+                recursiveCall + 1):
                     yield chunk
             else:
                 self._messages.append(
@@ -250,9 +259,9 @@ class Chat:
                 yield chunk
         
         finally:
-            print( "Chat History: " )
-            print(self._messages)
-            print( "Chat History END " )
+            # print( "Chat History: " )
+            # print(self._messages)
+            # print( "Chat History END " )
             await asyncio.to_thread(thread.join)
 
 
@@ -262,25 +271,40 @@ class Chat:
             # handle only one call for now
             call_results = []
             for call in calls:
-                toolcallResult = await InferenceUtils.execute_tool(call, self._tools_registery)
-                call_results.append(toolcallResult)
-                self._messages.append(
-                    ## Add tool call request
-                    {
-                        "role":"tool",
-                        "name": call["name"],
-                        "content": json.dumps(toolcallResult)
-                    }
-                )
-                
+                func = call.get("function") or None
+                if func:
+                    name = func.get("name") or None
+                    args = func.get ("arguments") or {}
+                    if name:
+                        toolcallResult = await InferenceUtils.execute_tool(func, self._tools_registery)
+                        call_results.append(toolcallResult)
+                        if self._infernce_mode is InferenceMode.LOCAL:
+                            self._messages.append(
+                                ## Add tool call request
+                                {
+                                    "role":"tool",
+                                    "name": func["name"],
+                                    "content": json.dumps(toolcallResult)
+                                }
+                            )
+                        else:
+                            self._messages.append(
+                                ## Add tool call request
+                                {
+                                    "role":"tool",
+                                    "tool_call_id": call["id"],
+                                    "content": json.dumps(toolcallResult)
+                                }
+                            )
+                    
             
 
     @torch.inference_mode()
     def _generate(self, streamer):
         input_ids = self._inputs["input_ids"][0]
-        print("Input tokens:", input_ids.shape[0])
-        print("Configured context:", self._model.config.max_position_embeddings)
-        print(self._tokenizer.decode(input_ids, skip_special_tokens=False))
+        # print("Input tokens:", input_ids.shape[0])
+        # print("Configured context:", self._model.config.max_position_embeddings)
+        # print(self._tokenizer.decode(input_ids, skip_special_tokens=False))
         self._model.generate(
             **self._inputs,
             max_new_tokens=100,
