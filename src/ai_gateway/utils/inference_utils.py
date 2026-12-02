@@ -8,7 +8,12 @@ class InferenceUtils:
     @staticmethod
     async def execute_tool( tool_call: dict, tools_registery: dict):
         name = tool_call["name"]
-        arguments = tool_call["arguments"]
+        arguments = tool_call.get("arguments") or {}
+        if isinstance(arguments, str):
+            arguments = json.loads(arguments)
+
+        if not isinstance(arguments, dict):
+            raise ValueError("Tool arguments must be a dictionary")
         if name not in tools_registery :
             raise ValueError("Tool is not registered")
         if name == "get_available_services":
@@ -74,16 +79,7 @@ class InferenceUtils:
                 if choice:
                     delta = choice.get("delta") or {}
                     content = delta.get("content") or None
-                    
-                    for tool_delta in delta.get("tool_calls") or []:
-                        if tool_delta.get("function") or None:
-                            func = tool_delta["function"]
-                            if func:
-                                if func.get("name"):
-                                    tool_calls.append( {
-                                            "name": func["name"],
-                                            "arguments": func.get("arguments") or {},
-                                    })
+                    tool_calls.extend(delta.get("tool_calls") or [])
 
             return SimpleNamespace(
                 usage = usage,
